@@ -1,0 +1,12 @@
+SocketFi Templates
+Copyright 2026 SocketFi
+
+The initial React wallet was extracted from Socket-Fi/socketfi-sdk,
+examples/console-starter, released in main commit
+4fbac591e7d5295ddaad9fb1779deed51fa3038f (PR #71).
+The source tree for that release was prepared at
+e0b7df033f3328f05f50222e273c97523d09ef5c.
+
+SocketFi SDKs and other dependencies are installed separately from npm and retain
+their respective licenses. This repository contains no deployed project credentials,
+wallet records or platform signing keys.

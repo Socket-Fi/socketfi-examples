@@ -1,0 +1,4 @@
+{
+  "TESTNET": [{ "code": "XLM" }, { "code": "USDC" }],
+  "PUBLIC": [{ "code": "XLM" }, { "code": "USDC" }]
+}

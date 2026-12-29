@@ -1,0 +1,33 @@
+{
+  "name": "socketfi-console-starter",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
+  "scripts": {
+    "dev": "node server/dev.mjs",
+    "build": "vite build",
+    "start": "node server/index.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@simplewebauthn/server": "14.0.3",
+    "@socketfi/react": "2.2.0",
+    "@socketfi/server": "1.2.0",
+    "@stellar/stellar-sdk": "17.5.0",
+    "cbor": "10.0.12",
+    "qrcode": "1.5.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "vite": "8.4.6"
+  },
+  "overrides": {
+    "axios": "1.23.0",
+    "toml": "5.0.1"
+  }
+}

@@ -1,0 +1,44 @@
+name: Templates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: templates-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  template:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        template: [react-wallet]
+        node: [22, 24]
+    defaults:
+      run:
+        working-directory: templates/${{ matrix.template }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: templates/${{ matrix.template }}/package-lock.json
+      - name: Install published dependencies
+        run: npm ci
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev
+      - name: Unit and integration fixtures
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Production server smoke test
+        run: node ../../scripts/smoke-template.mjs
