@@ -8,7 +8,7 @@ SDKs. You do not need to clone or run the SocketFi API repository.
 
 | Template | Stack | Includes |
 | --- | --- | --- |
-| [React wallet](templates/react-wallet/) | React + Vite + Node.js | Hosted or custom-domain passkeys, wallet creation, sign-in, balances, USD estimates, deposits, withdrawals, activity and contract interaction |
+| [React wallet](react-wallet/) | React + Vite + Node.js | Hosted or custom-domain passkeys, wallet creation, sign-in, balances, USD estimates, deposits, withdrawals, activity and contract interaction |
 
 The React wallet is a working client application named **Pocket**. Its interface
 shows wallet functionality; integration instructions belong in its README.
@@ -18,15 +18,15 @@ shows wallet functionality; integration instructions belong in its README.
 Use Node.js 24 or a supported Node.js 22 release (22.12 or newer).
 
 ```sh
-git clone https://github.com/Socket-Fi/socketfi-templates.git
-cd socketfi-templates/templates/react-wallet
+git clone https://github.com/Socket-Fi/templates.git
+cd templates/react-wallet
 npm ci
 cp .env.example .env
 ```
 
 Create a project in the [developer console](https://console.socket.fi), register
 `http://localhost:5180` as an application origin, then set its client ID and
-server-only client secret in `.env`. Follow the [configuration guide](templates/react-wallet/README.md#create-your-app-and-configure-its-console-project)
+server-only client secret in `.env`. Follow the [configuration guide](react-wallet/README.md#create-your-app-and-configure-its-console-project)
 for hosted sign-in or custom-domain passkeys.
 
 ```sh
@@ -50,7 +50,7 @@ available to the hosted API.
 
 ## Use a template in your own project
 
-Copy `templates/react-wallet/` into your application repository, including its
+Copy `react-wallet/` into your application repository, including its
 package lockfile and `.env.example`. Each template owns its dependencies and runs
 without root workspaces, sibling packages or an SDK source build. Do not copy
 another developer's `.env`, `.data` directory or wallet records.
@@ -72,7 +72,7 @@ This is a browser application **and a Node backend**, not a static-only site.
 For deployment, run the Node process behind HTTPS, register the deployed origin
 and retain its private `.data` directory on persistent storage. Keep credentials
 on the server, never in `VITE_` variables. Read the template's
-[deployment requirements](templates/react-wallet/README.md#deploying-an-application-based-on-this-template)
+[deployment requirements](react-wallet/README.md#deploying-an-application-based-on-this-template)
 before hosting it. Its single-process storage adapter needs shared transactional
 storage before horizontal scaling or production/mainnet rollout.
 
@@ -82,7 +82,7 @@ synthetic fixtures and does not create wallets or send payments.
 
 ## Adding templates
 
-New applications belong under `templates/<name>/`, each with its own README,
+New applications belong under `<name>/`, each with its own README,
 configuration example, dependency lock and tests. See [CONTRIBUTING.md](CONTRIBUTING.md).
 The repository currently contains the React wallet; additional template types
 will be added as they are implemented and validated.

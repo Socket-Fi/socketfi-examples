@@ -17,7 +17,7 @@ Never submit payments, deploy accounts or recover signers in CI.
 
 ## New templates
 
-Add `templates/<name>/` with a README, `.env.example`, `.gitignore`, `package.json`,
+Add `<name>/` at the repository root with a README, `.env.example`, `.gitignore`, `package.json`,
 cross-platform lockfile and focused tests. Document the stack, required console
 settings, commands, capabilities and deployment limitations. Register the folder
 in the root README and the CI `template` matrix. Avoid a shared root workspace:
