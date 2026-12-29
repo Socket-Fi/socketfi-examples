@@ -34,8 +34,8 @@ Clone the repository and install the template. It uses the published npm package
 `@socketfi/react@2.2.0` and `@socketfi/server@1.2.0`; no SDK source build is needed:
 
 ```sh
-git clone https://github.com/Socket-Fi/socketfi-templates.git
-cd socketfi-templates/templates/react-wallet
+git clone https://github.com/Socket-Fi/templates.git
+cd templates/react-wallet
 npm ci
 cp .env.example .env
 ```
