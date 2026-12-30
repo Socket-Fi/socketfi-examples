@@ -37,8 +37,15 @@ Clone the repository and install the template. It uses the published npm package
 git clone https://github.com/Socket-Fi/templates.git
 cd templates/react-wallet
 npm ci
-cp .env.example .env
+cp .env.hosted.example .env
 ```
+
+For custom-domain passkeys, use `cp .env.custom.example .env` instead.
+Both examples use `MODE=prod` (hosted SocketFi services) and `NETWORK=TESTNET`;
+your application can still run on localhost. Fill in the project credentials.
+Custom mode also requires the active tenant request ID and an exact matching
+RP ID/origin registered in the console. The combined `.env.example` remains
+available as a reference. Do not commit your populated `.env`.
 
 Configure `.env` using the console steps below, then start the application:
 
