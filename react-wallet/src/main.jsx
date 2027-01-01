@@ -9,6 +9,7 @@ import "./styles.css";
 import { portfolio } from "../shared/portfolio.mjs";
 import { suggestWalletName } from "../shared/passkey-name.mjs";
 import { setupProgress, setupStepState } from "../shared/setup-progress.mjs";
+import { monitorTransaction, terminalStatuses } from "../shared/transaction-monitor.mjs";
 async function request(path, body) {
   const response = await fetch(`/api/${path}`, {
     method: body === undefined ? "GET" : "POST",
@@ -27,7 +28,7 @@ async function request(path, body) {
 }
 const short = (value) =>
   value ? `${value.slice(0, 7)}…${value.slice(-5)}` : "";
-const finalStatuses = ["confirmed", "failed", "cancelled", "expired"];
+const finalStatuses = terminalStatuses;
 function Icon({ name }) {
   const paths = {
     wallet: "M3 6h17v14H3z M3 6V3h14v3 M15 12h5v5h-5z",
@@ -355,24 +356,22 @@ function App() {
     return () => clearTimeout(timer);
   }, [session]);
   useEffect(() => {
-    if (sheet !== "result" || !session || !review?.txHash || finalStatuses.includes(review.status)) return;
-    let live = true, timer;
-    const deadline = Date.now() + 45000;
-    async function check() {
-      try {
-        const data = await request(`transactions/${review.id}/refresh`, {});
-        if (!live) return;
-        setReview(data.operation);
-        setOperations(current => current.map(op => op.id === data.operation.id ? data.operation : op));
-        if (finalStatuses.includes(data.operation.status)) { refresh(); return; }
-      } catch { /* Preserve the submitted result; Activity can reconcile it later. */ }
-      if (!live) return;
-      if (Date.now() < deadline) timer = setTimeout(check, 2500);
-      else setTransactionProgress({ index: 3, state: "paused", detail: "Still awaiting confirmation. You can close this and check Activity later." });
-    }
-    timer = setTimeout(check, 2500);
-    return () => { live = false; clearTimeout(timer); };
-  }, [sheet, review?.id, review?.status, session?.account]);
+    if (!session || !active?.txHash) return;
+    const account = session.account;
+    return monitorTransaction({
+      check: async () => (await request(`transactions/${active.id}/refresh`, {})).operation,
+      update: operation => {
+        if (accountRef.current !== account) return;
+        setOperations(current => current.map(op => op.id === operation.id ? operation : op));
+        setReview(current => current?.id === operation.id ? operation : current);
+        if (finalStatuses.includes(operation.status)) refresh();
+      },
+      unavailable: () => {
+        if (accountRef.current === account)
+          setTransactionProgress({ index: 3, state: "paused", detail: "Status is temporarily unavailable. We’ll keep checking; don’t send this payment again." });
+      },
+    });
+  }, [active?.id, Boolean(active?.txHash), session?.account, session?.expiresAt]);
   async function copy(value) {
     try {
       await navigator.clipboard.writeText(value);
@@ -708,7 +707,7 @@ function App() {
                   <span>
                     {active.status === "prepared"
                       ? "A transaction is ready for your review."
-                      : "A transaction needs a status check before you send again."}
+                      : "Withdrawals are paused while we check your previous transaction."}
                   </span>
                   <button className="quiet" onClick={() => setTab("activity")}>
                     View activity →
@@ -1261,13 +1260,15 @@ function App() {
           {sheet === "result" && review && (
             <div className="receive">
               <span className="result-icon">
-                {review.status === "confirmed" ? <Icon name="check" /> : review.status === "failed" ? "!" : transactionProgress?.state === "paused" ? <Icon name="refresh" /> : <Spinner />}
+                {review.status === "confirmed" ? <Icon name="check" /> : ["failed", "expired", "unknown"].includes(review.status) ? "!" : transactionProgress?.state === "paused" ? <Icon name="refresh" /> : <Spinner />}
               </span>
               <h3>
                 {review.status === "confirmed"
                   ? "Transaction confirmed"
-                  : review.status === "failed"
-                    ? "Transaction failed"
+                  : review.status === "failed" ? "Transaction failed"
+                    : review.status === "expired" ? "Transaction expired"
+                    : review.status === "unknown" ? "Submission not confirmed"
+                    : review.status === "submitting" ? "Submitting transaction"
                     : "Transaction submitted"}
               </h3>
               <p>
@@ -1275,9 +1276,13 @@ function App() {
                   ? "Your transaction is confirmed on Stellar."
                   : review.status === "failed"
                     ? "The network reported that this transaction failed."
-                    : "Confirmation is still pending. Check Activity for updates."}
+                    : review.status === "expired"
+                      ? "This request expired without being included on Stellar. You can review a new transaction."
+                      : review.status === "unknown"
+                        ? "We could not confirm submission. We’ll keep checking this request before you can send again."
+                        : "You can close this panel. We’ll keep checking confirmation while you use your wallet."}
               </p>
-              <Progress title="Transaction" labels={["Prepare", "Approve", "Send", "Confirm"]} progress={review.status === "confirmed" ? { index: 4, state: "complete", detail: "All done." } : review.status === "failed" ? { index: 3, state: "error", detail: "The network did not complete this transaction." } : transactionProgress || { index: 3, state: "pending", detail: "Waiting for confirmation…" }} />
+              <Progress title="Transaction" labels={["Prepare", "Approve", "Send", "Confirm"]} progress={review.status === "confirmed" ? { index: 4, state: "complete", detail: "All done." } : ["failed", "expired", "unknown"].includes(review.status) ? { index: 2, state: "paused", detail: review.status === "expired" ? "The transaction expired without confirmation." : "Check Activity before sending again." } : transactionProgress || { index: 3, state: "pending", detail: "Waiting for confirmation…" }} />
               {review.txHash && (
                 <a
                   className="explorer-link"

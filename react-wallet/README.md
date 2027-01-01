@@ -334,6 +334,27 @@ Deposits are incoming Stellar transfers to the displayed account. There is no
 fiat on-ramp, CCTP UI or exchange memo support in this example. Activity is the
 application's operation journal, not complete indexer history.
 
+### Withdrawal submission and confirmation
+
+With managed sponsorship, this server forwards the approved transaction to
+SocketFi; SocketFi verifies authorization, signs the fee-paying envelope and
+submits it to Stellar. With `SOCKETFI_SPONSOR_SECRET`, this server signs and
+submits the envelope itself. A passkey approval is not a submission acknowledgement.
+
+The wallet distinguishes `submitting`, `submitted`, `unknown`, `confirmed`,
+`failed` and `expired`. Closing the result panel does not stop confirmation
+checks while the wallet is open. Returning to the app loads the saved operation
+and resumes checks. The browser does not run after its tab is closed; this example
+does not provide an always-on background worker.
+
+An unresolved operation temporarily disables another withdrawal to avoid duplicate
+payments. A missing RPC result alone never clears that protection. New custom-mode
+operations store their exact transaction expiry and starting ledger as unsigned
+metadata. Only a closed ledger past that expiry, with complete retained history,
+can establish that a missing transaction expired. Older journal records without
+this evidence require operator reconciliation; do not delete `.data` or create a
+replacement wallet to clear them. Status checks never resend transactions.
+
 XLM/USDC balances come from the selected RPC and refresh when the wallet opens,
 returns to view and periodically while idle. Withdrawals recheck amounts and balances.
 USD estimates use the SDK portfolio service and DEX quotes referenced to USDC;
