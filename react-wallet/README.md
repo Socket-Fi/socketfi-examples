@@ -369,7 +369,9 @@ This is a reference application, not a certification of production readiness.
 | Project access unavailable / unauthorized | Use a live project and credentials registered in the selected environment. Archived projects and replaced secrets are rejected. |
 | Wallet creation unavailable on this domain | Confirm tenant is Active and project, network, RP ID, origin, localhost flag and deployment authority all match. A saved draft is insufficient. |
 | Origin rejected after changing port | Update both console origin settings, activate the passkey policy update, update `.env`, and restart. Existing-wallet policy/store migration is separate. |
-| Supported-asset sponsorship could not be synchronized | Check API availability/version, credentials and managed sponsor configuration. Do not ignore this startup failure. |
+| `rpId: Local development requires TESTNET` | For localhost, set `NETWORK=TESTNET`, `SOCKETFI_RP_ID=localhost`, and `SOCKETFI_LOCAL_DEVELOPMENT=true`. Use `MODE=prod` for hosted SocketFi services, even while `npm run dev` runs your app locally. |
+| `Sponsorship setup failed (SPONSOR_UNAVAILABLE)` | A managed paymaster key alone is insufficient. SocketFi must enable its TESTNET default policy or an explicit project/network sponsorship policy. This is an API operator setting, not an application RP-ID or asset-list fix. |
+| Other sponsorship setup errors | Follow the reported credential, connectivity or API compatibility guidance. Startup remains blocked until the intended asset policy is synchronized; do not bypass this check. |
 | Fee limit exceeded | Inspect the simulated total and relevant app/platform budget. Increasing the app cap cannot override managed creation limits. |
 | Contract write is not sponsored | Add a reviewed target to `SOCKETFI_WRITE_CONTRACTS`; managed API policy must separately permit its method. Reads and asset withdrawals use different checks. |
 | Setup pending, cancelled or expired | Keep the passkey and `.data`. Continue/sign in with the same credential; failed/expired creation needs reconciliation/support, not repeated new wallets. |

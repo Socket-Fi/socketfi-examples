@@ -1,4 +1,5 @@
 import { createPrices } from "./prices.mjs";
+import { synchronizeSponsoredAssets } from "./sponsorship.mjs";
 import { loadAssets } from "./assets.mjs";
 import { createProjectDisplay } from "./project-display.mjs";
 import { readRpcUrl } from "./config.mjs";
@@ -63,16 +64,7 @@ const direct =
       })
     : null;
 wallet.direct = direct;
-if (direct && !direct.sponsor) {
-  try {
-    const restricted = Boolean(process.env.SUPPORTED_ASSETS_FILE?.trim() || process.env.SUPPORTED_ASSETS_JSON?.trim());
-    await direct.tenants.configureSponsoredAssets(config.network, restricted
-      ? { mode: "restricted", contracts: assetCatalog.map(asset => asset.contract) }
-      : { mode: "open" });
-  } catch {
-    throw new Error("Supported-asset sponsorship could not be synchronized. Check the API version, project access and sponsor configuration, then restart the application.");
-  }
-}
+await synchronizeSponsoredAssets({ direct, config, assetCatalog, env: process.env });
 const app = createApp({
   config,
   prices: createPrices(config, assetCatalog.map(asset => asset.contract), { clientSecret: credentials?.secretKey }),
