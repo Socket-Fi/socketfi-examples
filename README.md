@@ -18,8 +18,8 @@ shows wallet functionality; integration instructions belong in its README.
 Use Node.js 24 or a supported Node.js 22 release (22.12 or newer).
 
 ```sh
-git clone https://github.com/Socket-Fi/examples.git
-cd examples/react-wallet
+git clone https://github.com/Socket-Fi/socketfi-examples.git
+cd socketfi-examples/react-wallet
 npm ci
 cp .env.custom.example .env
 ```
