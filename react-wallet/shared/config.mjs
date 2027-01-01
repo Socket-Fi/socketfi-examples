@@ -157,7 +157,7 @@ export function readConfig(env) {
   const errors = validateConfig(config, { allowEmpty: true });
   if (Object.keys(errors).length)
     throw new Error(
-      `Invalid configuration fields: ${Object.keys(errors).join(", ")}`,
+      `Invalid configuration: ${Object.entries(errors).map(([field, message]) => `${field}: ${message}`).join(" ")}`,
     );
   return {
     ...config,
