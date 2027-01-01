@@ -244,6 +244,17 @@ test("HTTP wallet flow isolates accounts, persists idempotency and preserves unk
     0,
   );
 });
+test("wallet availability errors never instruct an existing wallet to repeat setup", async t => {
+  const f = await fixture(t, {}, { wallet: { balances: async () => {
+    throw new TenantProvisioningError("TENANT_UNAVAILABLE", "upstream private detail", 503);
+  } } });
+  const login = await f.call("session", { accessToken: "synthetic-token-value-12345" });
+  const response = await f.call("wallet", undefined, login.headers.get("set-cookie"));
+  const data = await response.json();
+  assert.equal(response.status, 503);
+  assert.match(data.error, /transaction status is unchanged/);
+  assert.doesNotMatch(data.error, /passkey|setup|private detail/);
+});
 test("prepared approvals expire without submitting", async (t) => {
   const f = await fixture(
     t,

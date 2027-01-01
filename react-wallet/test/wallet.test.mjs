@@ -24,6 +24,23 @@ const config = {
   apiUrl: "https://api.example",
   clientId: "test",
 };
+test("NOT_FOUND expires only with exact bounds and complete ledger coverage", async () => {
+  const wallet = new WalletService({ config });
+  let result = { status: "NOT_FOUND", oldestLedger: 95, latestLedger: 120, latestLedgerCloseTime: "2001" };
+  wallet.rpc = async method => method === "getNetwork" ? { passphrase: Networks.TESTNET } : result;
+  const metadata = { firstLedger: 100, maxTime: "2000" };
+  const check = bounds => wallet.transaction("aa".repeat(32), {}, { account }, bounds);
+  assert.equal((await check(metadata)).status, "expired");
+  for (const bounds of [undefined, { ...metadata, maxTime: "0" }, { ...metadata, maxTime: "invalid" }, { ...metadata, firstLedger: -1 }])
+    assert.equal((await check(bounds)).status, "unknown");
+  for (const patch of [
+    { oldestLedger: 101 }, { latestLedger: 99 }, { latestLedgerCloseTime: "2000" },
+    { latestLedgerCloseTime: "1999" }, { latestLedgerCloseTime: undefined }, { oldestLedger: undefined },
+  ]) {
+    const original = result; result = { ...result, ...patch };
+    assert.equal((await check(metadata)).status, "unknown"); result = original;
+  }
+});
 test("decimal amounts remain exact and reject excess precision or invalid ranges", () => {
   assert.equal(
     atomicAmount("9007199254740993.0000001", 7),
@@ -166,7 +183,7 @@ test("confirmation matches the exact on-chain contract invocation and hash", asy
       : { status: "NOT_FOUND" };
   assert.equal(
     (await wallet.transaction(hash, request, { account })).status,
-    "submitted",
+    "unknown",
   );
 });
 

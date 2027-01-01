@@ -423,6 +423,7 @@ export function createApp({
                 op.txHash,
                 op.request,
                 session,
+                op.reconciliation,
               );
               op.status = result.status;
             } else if (!session.credentialId) op.status = "unknown";
@@ -464,7 +465,16 @@ export function createApp({
       const code = error instanceof TenantProvisioningError && Object.hasOwn(known, error.code) ? error.code : null;
       const starting = path === "/api/direct/start";
       const onboarding = path.startsWith("/api/direct/");
-      const message = error.safe ? error.message : code ? known[code] : starting
+      const transactionMessages = {
+        TENANT_UNAVAILABLE: "Wallet services are temporarily unavailable. Your transaction status is unchanged. Check Activity again shortly before sending another payment.",
+        CHAIN_UNAVAILABLE: "Stellar could not be reached. Your transaction status is unchanged. Check Activity again shortly.",
+        OUTCOME_UNKNOWN: "Submission could not be confirmed. Check Activity before sending another payment.",
+        INVALID_RESPONSE: "The transaction response could not be verified. Check Activity before sending another payment.",
+        FEE_LIMIT_EXCEEDED: "This transaction exceeds the app’s fee coverage limit. Contact support before trying again.",
+        OPERATION_BUSY: "Another request is processing. Check Activity shortly.",
+        INVALID_SIMULATION: "The network could not estimate this transaction. Check Activity before trying again.",
+      };
+      const message = error.safe ? error.message : code ? (!onboarding && transactionMessages[code]) || known[code] : starting
         ? "Couldn't connect to wallet services. Please try again shortly."
         : onboarding ? "Wallet setup could not finish. Sign in with the same passkey to continue; don’t create another wallet."
         : "The request could not be completed. Check Activity before retrying a transaction.";

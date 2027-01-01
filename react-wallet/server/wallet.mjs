@@ -366,13 +366,26 @@ export class WalletService {
       simulated: true,
     };
   }
-  async transaction(hash, operation, session) {
+  async transaction(hash, operation, session, reconciliation) {
     if (!/^[a-f0-9]{64}$/i.test(hash))
       throw fail(400, "The transaction reference is invalid.");
     await this.checkNetwork();
     const result = await this.rpc("getTransaction", { hash });
-    if (result.status === "NOT_FOUND")
-      return { status: "submitted", txHash: hash };
+    if (result.status === "NOT_FOUND") {
+      // NOT_FOUND is not failure. Expiry is conclusive only if RPC retains the
+      // entire possible inclusion range and its latest closed ledger is past
+      // this exact transaction's maximum time. Never infer from the local clock.
+      const first = reconciliation?.firstLedger;
+      const maxTime = reconciliation?.maxTime;
+      const latestTime = result.latestLedgerCloseTime;
+      const positiveTime = value => /^(?:[1-9][0-9]{0,19})$/.test(String(value));
+      const expired = Number.isSafeInteger(first) && first > 0 &&
+        Number.isSafeInteger(result.oldestLedger) && result.oldestLedger > 0 &&
+        Number.isSafeInteger(result.latestLedger) && result.latestLedger >= first &&
+        result.oldestLedger <= first && positiveTime(maxTime) && positiveTime(latestTime) &&
+        BigInt(latestTime) > BigInt(maxTime);
+      return { status: expired ? "expired" : "unknown", txHash: hash };
+    }
     if (
       !["SUCCESS", "FAILED"].includes(result.status) ||
       typeof result.envelopeXdr !== "string"

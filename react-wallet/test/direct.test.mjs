@@ -87,7 +87,7 @@ function fixture() {
       assert.equal(durable, true);
       submissions++;
       captured = tx;
-      throw new Error("fixture timeout after submission");
+      return { status: "PENDING" };
     },
   };
   const service = new DirectWallet({
@@ -261,6 +261,19 @@ test("direct withdrawal signs exact Soroban auth, persists before submission and
   );
   await assert.rejects(f.service.submit(f.op, f.session, [], f.saved));
   assert.equal(f.submissions(), 1);
+});
+test("lost submission response stays unknown with durable expiry evidence and cannot replay", async () => {
+  const f = fixture();
+  f.setEntries([f.entry()]);
+  let calls = 0;
+  f.service.server.sendTransaction = async () => { calls++; throw new Error("transport lost"); };
+  const approval = await f.service.authorize(f.op, f.session);
+  await assert.rejects(f.service.submit(f.op, f.session, [f.response(approval.options[0].challenge)], f.saved), /transport lost/);
+  assert.equal(f.op.status, "unknown");
+  assert.equal(f.op.reconciliation.firstLedger, 101);
+  assert.ok(BigInt(f.op.reconciliation.maxTime) > 0n);
+  await assert.rejects(f.service.submit(f.op, f.session, [], f.saved));
+  assert.equal(calls, 1);
 });
 test("unexpected sponsor/third-party authorization fails before passkey prompt", async () => {
   const f = fixture();
@@ -513,7 +526,7 @@ for (const authRequired of [true, false]) test(`managed transaction (${authRequi
       assert.equal(client.challenge, f.service.managedChallenge(f.row, tx, f.session.authConfigNonce));
     }
     assert.equal(tx.operations[0].auth.length, authRequired ? 1 : 0);
-    assert.equal(f.op.status, "submitted"); assert.equal(f.op.txHash, Buffer.from(tx.hash()).toString("hex"));
+    assert.equal(f.op.status, "submitting"); assert.equal(f.op.txHash, Buffer.from(tx.hash()).toString("hex"));
     submitted++;
     return { ...f.binding(), factory: Address.contract(Buffer.alloc(32, 8)).toString(), sponsored: { transactionHash: f.op.txHash, status: "submitted" } };
     } catch (error) { submissionError = error; throw error; }

@@ -878,24 +878,30 @@ export class DirectWallet {
       await this.validateSession(session);
       if (this.sponsor) tx.sign(this.sponsor);
       op.txHash = Buffer.from(tx.hash()).toString("hex");
-      op.status = "submitted";
+      op.reconciliation = { firstLedger: latest.sequence, maxTime: tx.timeBounds.maxTime };
+      op.status = "submitting";
       await persist(); // On timeout/restart the hash remains available for reconciliation.
       try {
-        if (this.sponsor) await this.server.sendTransaction(tx);
+        if (this.sponsor) {
+          const result = await this.server.sendTransaction(tx);
+          op.status = ["PENDING", "DUPLICATE"].includes(result.status) ? "submitted" : "unknown";
+        }
         else {
           const result = this.checkCreation(await this.tenants.sponsorTransaction(this.config.tenantId, row.operationId, {
             transaction: tx.toXDR(), maxFee: String(this.maxFee),
             ...(p.authorizationId ? { authorizationId: p.authorizationId } : { approval: proofs.at(-1) }),
           }), row);
           if (result.sponsored?.transactionHash !== op.txHash) throw fail(502, "The sponsored transaction response could not be verified.");
-          if (result.sponsored.status === "failed") { op.status = "failed"; await persist(); }
+          op.status = ["submitted", "confirmed", "failed"].includes(result.sponsored.status) ? result.sponsored.status : "unknown";
         }
       } catch (error) {
-        if (error.status && error.status < 500) {
-          op.status = "failed"; await persist(); throw error;
-        }
-        /* Unknown outcome: retain the hash and do not create a replacement. */
+        // A timeout or rejected response alone is not proof that no payment was
+        // accepted. Keep the exact hash until ledger confirmation or proven expiry.
+        op.status = "unknown";
+        await persist();
+        throw error;
       }
+      await persist();
       return { txHash: op.txHash };
     });
   }
