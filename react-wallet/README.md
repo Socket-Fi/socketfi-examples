@@ -1,507 +1,350 @@
-# Pocket — SocketFi client application
+# Pocket — SocketFi React wallet example
 
-A React wallet with a small Node backend, built as a starting point for applications
-using a SocketFi console project. The UI is a customer-facing wallet: configuration
-and integration instructions live here, not in the app.
+A working React + Vite application with a Node backend. Use it to create and access
+a smart account, receive deposits, withdraw assets, inspect balances and USD
+estimates, and read or invoke a Stellar contract. Configuration stays on the server;
+the wallet UI is an example customer experience.
 
-## What the application does
+## Start here
 
-| Action                     | Hosted mode                                       | Direct / custom-domain mode                                 |
-| -------------------------- | ------------------------------------------------- | ----------------------------------------------------------- |
-| Create wallet / sign in    | SocketFi hosted approval                          | Passkey on your application domain                          |
-| Restore session / sign out | Verified token → HttpOnly app session             | Passkey → HttpOnly app session, with current binding checks |
-| Receive a deposit          | Account address and QR                            | Account address and QR                                      |
-| Balances                   | Stellar RPC reads for configured assets             | Stellar RPC reads for configured assets                     |
-| Withdraw                   | Fresh balance check, review, hosted authorization | Fresh balance check, review, direct passkey authorization   |
-| Read a contract            | RPC simulation                                    | RPC simulation                                              |
-| Invoke a contract          | Hosted transaction approval                       | Direct passkey approval and configured sponsorship          |
-| Transaction activity       | This application's operation journal              | This application's operation journal                        |
+1. [Configure your console project](#create-your-app-and-configure-its-console-project).
+2. [Run the app](#run-locally) with the appropriate environment example.
+3. Use the [complete configuration reference](#configuration-reference) for defaults,
+   required values and optional features.
+4. Before changing domains, read [domain and port changes](#changing-a-domain-port-or-network).
 
-A deposit is an incoming Stellar transfer to the displayed smart-account address.
-This example does not include a fiat on-ramp, EVM bridge or CCTP interface. Activity
-shows transactions initiated in this app, not a complete on-chain history indexer.
-The withdrawal flow uses the asset contract's `transfer` function; it does not
-support exchange memo requirements. Only use destinations that support the asset
-and direct receipt without a memo.
+| Environment file | Use it for |
+| --- | --- |
+| [.env.custom.example](.env.custom.example) | Your own passkeys on `http://localhost:5180`, using hosted SocketFi services on TESTNET |
+| [.env.custom.https.example](.env.custom.https.example) | Your own HTTPS application domain on TESTNET |
+| [.env.custom.public.example](.env.custom.public.example) | Your own HTTPS domain on PUBLIC, after Mainnet provisioning |
+| [.env.hosted.example](.env.hosted.example) | Existing SocketFi-hosted sign-in integrations on TESTNET |
+| [.env.example](.env.example) | Combined variable reference, with the runtime's hosted defaults |
+
+The console's custom-domain flow is the starting point for new integrations. The
+example still supports hosted authentication and its **runtime default remains
+`SOCKETFI_MODE=hosted`**. Copy the custom example to select your own passkey domain.
 
 ## Run locally
 
-Use **Node 24 LTS** (recommended; `.nvmrc` is included) or Node **22.12+**
-on the 22.x line. Node 23 is not supported by the template’s dependencies.
-npm is included with Node.
-
-Clone the repository and install the template. It uses the published npm packages
-`@socketfi/react@2.2.0` and `@socketfi/server@1.2.0`; no SDK source build is needed:
+Use Node **24** (see `.nvmrc`) or Node **22.12+** on the 22.x line.
 
 ```sh
-git clone https://github.com/Socket-Fi/templates.git
-cd templates/react-wallet
+git clone https://github.com/Socket-Fi/examples.git
+cd examples/react-wallet
 npm ci
-cp .env.hosted.example .env
+cp .env.custom.example .env
 ```
 
-For custom-domain passkeys, use `cp .env.custom.example .env` instead.
-Both examples use `MODE=prod` (hosted SocketFi services) and `NETWORK=TESTNET`;
-your application can still run on localhost. Fill in the project credentials.
-Custom mode also requires the active tenant request ID and an exact matching
-RP ID/origin registered in the console. The combined `.env.example` remains
-available as a reference. Do not commit your populated `.env`.
-
-Configure `.env` using the console steps below, then start the application:
+Edit `.env` with your console project's credentials and active tenant ID, then run:
 
 ```sh
 npm run dev
 ```
 
-You do not need to run the SocketFi API, console backend, Docker or a local
-database to start this template. It connects to the standard SocketFi services.
-Do not use project credentials from a separate local console with the hosted
-services: the project must be registered in the environment that serves the SDK.
+Open **http://localhost:5180**. Run commands from this app directory so `.env` and
+relative asset-file paths resolve correctly. Restart the server after changing
+environment values. Existing process environment values take precedence over `.env`.
+Never overwrite a populated `.env` just to change one setting.
 
-Open **http://localhost:5180**. Before credentials are configured, the welcome screen
-is visible but sign-in is disabled. There are no fake balances or automatic account
-creation. Changes to `.env` require a server restart.
-
-This folder is self-contained. You can copy it into your own application repository;
-keep its package lockfile to install the same dependency versions. No files from
-the SocketFi API repository or other templates are required.
-
-The template pins patched Axios and TOML versions through npm `overrides`, including
-transitive dependencies of the published SDKs. Preserve those overrides when
-copying the app and run `npm audit --omit=dev` after dependency updates.
+The example uses published `@socketfi/react@2.2.0` and `@socketfi/server@1.2.0`.
+It does not require a checkout of the SDK, a local SocketFi API, Docker or a local
+database when `MODE=prod`. Keep `package-lock.json` and the security overrides in
+`package.json` when copying the app. A custom configuration must have a valid tenant
+ID even before startup; empty credentials alone do not complete setup.
 
 ## Create your app and configure its console project
 
-### 1. Create a project
+### 1. Create a project and save credentials
 
-Open the [SocketFi developer console](https://console.socket.fi), sign in and
-complete your developer profile if prompted. Go to **Projects → Create project**.
-Enter your application's name and create it. The console generates a unique project
-identifier; no React/React Native selection is needed.
+Sign in at [console.socket.fi](https://console.socket.fi) and create a project.
+The console generates the project identifier. In **Credentials**, save the Client
+ID and Client secret; the secret is shown only when issued.
 
-Save the **Client ID** and **Client secret** when shown. The secret is displayed
-only once. Confirm you have saved it, then open the project. The project identifier
-is for management; use the Client ID for SDK configuration.
+| Console value | App setting | Meaning |
+| --- | --- | --- |
+| Client ID | `SOCKETFI_CLIENT_ID` | Identifies your integration |
+| Client secret | `SOCKETFI_CLIENT_SECRET` | Authenticates this app's Node backend |
+| Tenant ID in the active domain configuration | `SOCKETFI_TENANT_ID` | Selects the registered network/factory/passkey policy; 64 lowercase hex characters |
+| Passkey domain / RP ID | `SOCKETFI_RP_ID` | Domain only, without scheme, port or path |
+| Exact application URL | `APP_ORIGIN` | Browser origin, including scheme and non-default port |
+| Managed paymaster address | No secret setting | Public deployment/sponsorship account; SocketFi holds its key |
+| Factory address | No template setting | Resolved through the selected tenant; do not paste it into `SOCKETFI_TENANT_ID` |
 
-### 2. Register your application's origin
+The project name, project identifier, Client ID, tenant ID and wallet address are
+different values. Copy the tenant ID from the activated domain configuration;
+do not generate or calculate one in the application.
 
-In the project, open **Settings → Website origins**. Add one exact origin per line
-and select **Save changes**. For this template, add:
+### 2. Configure Domains & origins
 
-```text
-http://localhost:5180
-```
+Open the project's **Domains & origins** tab and select **Testnet**. Register
+`http://localhost:5180` as an application origin. For your passkey configuration,
+choose localhost development, RP ID `localhost`, and that same exact origin.
 
-Use `https://your-application.example` for a deployed app. Include the scheme and
-port where applicable, but no path. `localhost` and `127.0.0.1` are different
-origins. If you change the local port, update `PORT`, `APP_ORIGIN` and the console
-origin together. Website origins permit application requests; a custom passkey RP
-is configured separately.
+Application origins allow integration requests. Passkey origins are part of the
+tenant's authorization policy. They should match where appropriate, but saving an
+application origin does not update an already registered on-chain passkey policy.
 
-### 3. Choose how users sign in
+Choose **SocketFi-managed** deployment unless you intend to operate your own
+deployment/sponsorship account. Activate the configuration and wait for **Active**
+before copying its tenant ID. TESTNET provisioning runs automatically after the
+required checks. A saved draft or submitted request is not an active tenant.
 
-| Experience                        | Template setting        | Console setup                                                              |
-| --------------------------------- | ----------------------- | -------------------------------------------------------------------------- |
-| SocketFi-hosted sign-in           | `SOCKETFI_MODE=hosted` (default) | Project credentials and website origins; no custom passkey domain required |
-| Passkeys on your app's own domain | `SOCKETFI_MODE=custom`           | Project credentials, website origins and an active custom passkey domain   |
+For a business domain, use an origin such as `https://wallet.your-domain.com` and
+an RP ID such as `your-domain.com`. You must control the domain and complete the
+console's DNS verification. Enter the DNS host/name and TXT value as shown; DNS
+providers that append the zone name may expect only the relative host label.
+Verify the record, then activate the policy. TESTNET business domains still require
+domain verification; the localhost option is the explicit exception.
 
-For custom mode, open **Overview → Configure passkey domain** and select your
-project and network. For local TESTNET, select localhost development, set the exact
-application origin/port. Choose **SocketFi-managed** account deployment, or provide
-your own deployment authority's public address.
-Register the configuration and wait until it is active. For a business domain,
-configure the RP ID and origins, add the DNS verification record shown by the
-console, verify it and complete registration. PUBLIC requires production approval.
-Copy the resulting tenant request ID for the custom-mode settings below.
+### 3. Copy the configuration into the app
 
-`NETWORK` defaults to `TESTNET`; `PUBLIC` means Stellar Mainnet. Network and mode
-values are case-sensitive. Creating a console project does not by itself prove that
-hosted paymaster setup, production access or BLS operators are ready. Confirm those
-services for the chosen environment before testing account creation or payments.
-
-### 4. Connect this template
-
-Follow **Run locally** above, then edit this folder's `.env`:
-
-- Copy Client ID to `SOCKETFI_CLIENT_ID`.
-- Copy the saved secret to `SOCKETFI_CLIENT_SECRET`.
-- Set `APP_ORIGIN` to the exact origin registered in step 2.
-- Set `NETWORK` and `SOCKETFI_MODE` if changing their TESTNET/hosted defaults.
-- Set `MODE=dev` to use your local API, or `MODE=prod` (default) for hosted SocketFi services.
-- Add custom-domain settings only when using `SOCKETFI_MODE=custom`.
-
-All credentials stay in the Node backend; none belong in a `VITE_` variable. If you
-lost the secret, use **Credentials → Replace client secret**, save the replacement
-and update your backend. Replacement revokes the previous secret, so do not rotate
-it just to inspect the template. Restart after changing `.env`.
-
-### 5. Test the integration
-
-Open your registered local origin and create a TESTNET wallet. Sign out, sign back
-in with the same method and check that the account address remains the same. Receive
-a small test deposit, refresh balances, review a small withdrawal and inspect its
-confirmed status. Use Contracts to simulate a read before testing a permitted write.
-These are manual acceptance steps; starting the template does not perform them.
-
-If sign-in reports a project/origin/network mismatch, check the Client ID, exact
-allowed origin and selected network first. If a custom account is pending, sign in
-with the same passkey to check its existing creation operation instead of creating
-another. Never put keys or tokens into a support screenshot.
-
-### Application name
-
-You do not need an app-name environment variable. The template retrieves the
-registered project's display name from SocketFi using its Client ID and uses it for
-the wallet header, hosted branding and direct passkey registration label. It caches
-the result for five minutes. This is display metadata, not authentication authority.
-
-The current metadata endpoint reads SocketFi's API project registry. Console names
-and renames must be reflected in that registration to appear here; automatic
-console-to-registry synchronization is not implemented by this template. If metadata
-is unavailable, the template keeps the last valid name or its initial **Pocket**
-branding. It does not block authentication or claim that registration is complete.
-
-### Hosted authentication
+For the default local custom-mode setup:
 
 ```dotenv
+MODE=prod
+NETWORK=TESTNET
+SOCKETFI_MODE=custom
 APP_ORIGIN=http://localhost:5180
 PORT=5180
-SOCKETFI_CLIENT_ID=your-console-client-id
-SOCKETFI_CLIENT_SECRET=your-server-only-secret
-NETWORK=TESTNET
-MODE=prod
-SOCKETFI_MODE=hosted
-RPC_URL=https://soroban-testnet.stellar.org
-```
-
-The standard API (`https://api.socket.fi`) and hosted sign-in service
-(`https://auth.socket.fi`) are built in. The server SDK pins the token issuer to
-`https://socket.fi`; it identifies the authentication service, not the Stellar
-network, so it is the same for TESTNET and PUBLIC. Issuer verification remains
-enabled without an environment setting. Your application is identified by its
-project client ID and `APP_ORIGIN`, not by changing the token issuer.
-
-`RPC_URL` selects your Stellar RPC provider. It defaults to the public Stellar
-TESTNET RPC when omitted on TESTNET; PUBLIC requires an explicit matching RPC.
-The app verifies the RPC network before use. If upgrading an existing `.env`,
-rename `SOCKETFI_NETWORK` to `NETWORK`, `SOCKETFI_AUTH_MODE` to `SOCKETFI_MODE`,
-and `SOCKETFI_RPC_URL` to `RPC_URL`. If your previous file used `MODE=hosted` or
-`MODE=custom`, move that value to `SOCKETFI_MODE` and set `MODE=prod` or `dev`.
-Remove the old API/auth/issuer settings.
-Project credentials and the allowed application origin are still required.
-
-The browser calls `authenticate("signup" | "signin")`. The backend verifies the
-returned access token using `@socketfi/server`, checking issuer, client ID, exact
-origin, network and expiry. It issues a random HttpOnly, SameSite=Strict application
-cookie. The token remains in server memory; it is not written to browser storage.
-A transaction temporarily receives the token needed by the hosted SDK and obtains
-fresh approval through `signAndSubmitTx`. Signing in alone never submits a payment.
-The project's hosted paymaster must already be configured in SocketFi.
-
-### Direct authentication on your own domain
-
-1. Register and activate the tenant policy in the console. For local TESTNET,
-   choose localhost development, RP ID `localhost` and the exact application origin.
-   A public-domain configuration needs domain verification. PUBLIC activation needs
-   SocketFi approval.
-2. Set the following additional values. Use the active tenant request ID, not your
-   project ID. Managed sponsorship is the default; no sponsor secret is required.
-
-```dotenv
-SOCKETFI_MODE=custom
-SOCKETFI_TENANT_ID=your-64-character-tenant-id
+SOCKETFI_CLIENT_ID=replace-with-client-id
+SOCKETFI_CLIENT_SECRET=replace-with-server-only-secret
+SOCKETFI_TENANT_ID=replace-with-active-64-character-tenant-id
 SOCKETFI_RP_ID=localhost
 SOCKETFI_LOCAL_DEVELOPMENT=true
+RPC_URL=https://soroban-testnet.stellar.org
+SOCKETFI_SPONSOR_SECRET=
 SOCKETFI_MAX_FEE_STROOPS=10000000
-SOCKETFI_ASSET_CONTRACTS=
-SOCKETFI_WRITE_CONTRACTS=
 ```
 
-3. Select **SocketFi-managed** account deployment in the console so the project's
-   managed public G address becomes its tenant deployment authority. SocketFi must
-   enable the project's sponsorship policy and the managed account must have funds
-   on the selected network. Your application does not receive its private key.
-   Existing tenants with another authority require an authorized policy change;
-   selecting managed sponsorship does not alter a registered authority.
-4. Confirm that SocketFi tenant account creation and its BLS operators are available
-   for the project. SocketFi-managed operator configuration is a platform task, not
-   an app environment secret. Account creation waits for canonical deployment
-   **and recovery activation**; both networks require BLS.
-5. Visit the configured application origin. Create wallet registers a resident
-   ES256 passkey, then requests its proof of possession for the exact factory
-   challenge. SocketFi verifies the request, simulates it, applies sponsorship limits
-   and signs with the managed deployment authority. It does not show a wallet as ready
-   while deployment or recovery activation is pending.
-6. If creation is pending, sign in using the **same passkey**. The stable operation
-   request ID resolves to the same API operation. Saved submission receipts allow
-   reconciliation without allocating another wallet.
-   Failed or expired creation is surfaced for support rather than silently replaced.
+Replace all placeholders. Keep `SOCKETFI_SPONSOR_SECRET` blank for managed
+sponsorship. Do not copy a public G address into that secret field.
 
-For an HTTPS business domain, set `APP_ORIGIN` and `SOCKETFI_RP_ID` accordingly and
-set `SOCKETFI_LOCAL_DEVELOPMENT=false`. The ceremony runs on that eligible origin;
-it does not redirect to SocketFi's RP. A passkey from hosted SocketFi is a different
-credential and cannot simply be reused on the business domain.
+The tenant must belong to the same project and network as your credentials, and
+its active RP ID, permitted origin and localhost flag must match these settings.
+Credentials created only in a separate local console are not automatically valid
+against hosted SocketFi services.
 
-SocketFi API and hosted sign-in endpoints are built into the template. Projects do
-not need to configure them. Custom-domain passkey ceremonies use your configured
-application origin while the tenant API remains SocketFi-managed.
+### 4. Verify the complete flow
 
-## Fee sponsorship and your own paymaster
+Create a TESTNET wallet, sign out, and sign in with the same passkey. Confirm that
+the account address is unchanged. Deposit a small amount of the configured test
+asset, refresh the balance, then review and submit a small withdrawal. For contract
+interaction, simulate a read before enabling a write target.
 
-Authentication mode and sponsorship ownership are separate decisions. A project
-can use hosted or custom-domain passkeys independently of who pays network fees.
+Wallet setup is complete only after Stellar confirmation **and BLS recovery-key
+activation**. Both TESTNET and PUBLIC require the configured BLS operators. If setup
+is pending, use **Continue setup** or sign in with the same passkey. Do not create a
+replacement wallet because a response timed out. These are manual acceptance steps;
+`npm test` does not deploy wallets or transfer assets.
 
-| Sponsorship model | Who holds the fee-payer key?            | App environment                                                 |
-| ----------------- | --------------------------------------- | --------------------------------------------------------------- |
-| SocketFi-managed  | SocketFi's sponsorship service          | No sponsor secret in the app                                    |
-| App-managed       | Your trusted backend or signing service | `SOCKETFI_SPONSOR_SECRET` for this template's local-key adapter |
+## Configuration reference
 
-With managed provisioning enabled, creating the console project also creates its
-managed paymaster and shows the public address under
-**Credentials → Fee sponsorship account**. Custom-domain setup offers
-**SocketFi-managed** or **My own authority** for deployment. This is a deployment
-choice; spending eligibility still comes from the project’s sponsorship policy.
+All values below belong in this app's server environment or `.env`, without a
+`VITE_` prefix. Only an allowlisted public configuration reaches the browser.
+Secrets, RPC credentials and signing keys must remain on the server.
 
-New managed paymasters are automatically queued for Friendbot funding on TESTNET.
-Funding runs separately from project creation, so a temporary Friendbot outage
-does not discard the project’s credentials. SocketFi checks the account before
-each attempt and retries pending funding after a service restart. PUBLIC accounts
-are never funded by Friendbot and require separate funding.
+### Services, authentication and network
 
-Testnet developers should not need manual approval just to obtain a managed
-project account. If the console reports that no managed account is available,
-project provisioning is disabled, incomplete or unavailable in that environment;
-it is not a requirement to bring your own key. Projects created while provisioning
-was disabled need platform-side provisioning for their existing Client ID. Do not
-rotate credentials or recreate a project as a workaround. The real TESTNET local
-runner supports managed provisioning and Friendbot funding; simulated console
-mode does not create or fund on-chain accounts.
+| Variable | Default / accepted values | When and how to set it |
+| --- | --- | --- |
+| `MODE` | `prod`; `prod` or `dev` | Selects SocketFi infrastructure. `prod` uses `https://api.socket.fi`, including for a localhost app on TESTNET. `dev` uses a separately running local tenant API. |
+| `NETWORK` | `TESTNET`; `TESTNET` or `PUBLIC` | Selects Stellar network. `PUBLIC` means Mainnet. It is independent of `MODE`. |
+| `SOCKETFI_MODE` | `hosted`; `custom` or `hosted` | `custom` performs passkey ceremonies on your app's origin. `hosted` uses SocketFi-hosted sign-in. |
+| `SOCKETFI_CLIENT_ID` | Empty | Required for wallet actions. Copy from Credentials. This is not the project slug. |
+| `SOCKETFI_CLIENT_SECRET` | Empty | Required server-only credential. Restart after a deliberate credential rotation; rotating it is not a fix for a domain mismatch. |
+| `APP_ORIGIN` | `http://localhost:5180` | Exact browser-facing origin. No path, query, fragment or trailing slash. PUBLIC requires HTTPS; custom localhost testing requires literal `localhost`. |
+| `PORT` | `5180` | Node's local listening port; the server binds `127.0.0.1`. Set a valid free TCP port. Changing it does not update `APP_ORIGIN` or the console. Behind an HTTPS proxy, the internal port may differ from the public origin's port. |
+| `RPC_URL` | `https://soroban-testnet.stellar.org` on TESTNET; no PUBLIC default | HTTPS Stellar RPC for the selected network. PUBLIC requires your own matching URL. URL paths are allowed; embedded username/password and fragments are rejected. |
 
-The managed public address is not proof that it is funded or that every contract
-call is eligible for sponsorship. Network activation, funding, budgets and BLS
-account-creation readiness are separate checks. PUBLIC custom-domain activation
-still requires SocketFi approval.
+Values are case-sensitive. `MODE=prod` does **not** select Mainnet, and
+`npm run dev` does **not** select a local SocketFi API.
 
-In custom mode, omit `SOCKETFI_SPONSOR_SECRET` or leave it empty to use managed
-sponsorship. No separate sponsorship-mode setting is needed. The template obtains the managed public
-address from the authenticated tenant API. SocketFi holds the fee-payer key;
-users still approve their exact transaction with their passkey on your domain.
-Calls without contract authorization also require a separate passkey approval.
-The API checks the current binding, contract/function allowlist, fee ceiling,
-daily budget and network before signing. Repeated submissions reuse a recorded
-transaction; uncertain outcomes do not cause a replacement payment.
+### Custom passkeys, sponsorship and calls
 
-For an app-owned sponsor, set:
+| Variable | Default / format | When and how to set it |
+| --- | --- | --- |
+| `SOCKETFI_TENANT_ID` | Empty; 64 lowercase hex characters | Required in custom mode. Copy the active tenant ID for this project and network. The server resolves its factory and policy. |
+| `SOCKETFI_RP_ID` | `localhost` | Required to match the active custom policy. Lowercase domain only, e.g. `your-domain.com`. The origin hostname must equal it or be a subdomain. |
+| `SOCKETFI_LOCAL_DEVELOPMENT` | `true`; exactly `true` or `false` | In custom mode, `true` requires TESTNET, RP ID `localhost`, and an origin with hostname `localhost`. Set **false explicitly** for every business-domain configuration, including TESTNET. |
+| `SOCKETFI_SPONSOR_SECRET` | Empty | Custom mode only. Empty selects managed sponsorship. A non-empty Stellar secret selects this example's app-owned sponsor adapter. Its public account must match the tenant deployment authority and be funded. Invalid secrets fail startup. |
+| `SOCKETFI_MAX_FEE_STROOPS` | `10000000` (1 XLM) | Custom adapter's per-transaction total fee ceiling. Positive integer string, maximum `4294967295`. Includes resource fees; it is not the base fee or a transfer amount. Also applies to locally assembled own-sponsor creation. Managed account creation has a separate API sponsorship budget. |
+| `SOCKETFI_WRITE_CONTRACTS` | Empty | Up to 100 full C contract addresses, separated by commas or whitespace. Allows the custom adapter to review non-withdrawal write calls to those targets. Empty blocks those writes. Managed API policy must also allow the exact call; this setting cannot widen that policy. Reads do not require this list. |
+| `SOCKETFI_GUARDIANS` | Empty | Up to five distinct full G/C addresses, separated by commas or whitespace, for **new accounts** in both modes. Changing this value does not edit an existing wallet's guardians. Guardians are distinct from BLS recovery operators. |
 
-```dotenv
-SOCKETFI_SPONSOR_SECRET=your-server-only-stellar-secret
+There is no `SPONSOR_MODE` setting. A sponsor pays fees and authorizes deployment;
+it does not become an owner of the user's smart account. User authorization remains
+required for operations using the account.
+
+### Supported assets
+
+| Variable | Default / format | Behavior |
+| --- | --- | --- |
+| `SUPPORTED_ASSETS_FILE` | Empty; path to a JSON file | Replaces the displayed defaults with the selected network's list. Relative paths resolve from the process working directory. File limit: 64 KB. |
+| `SUPPORTED_ASSETS_JSON` | Empty; JSON object | Inline alternative to the file. Same schema and size limit. Use one source, not both. |
+| `SOCKETFI_ASSET_CONTRACTS` | Empty; comma/whitespace-separated C addresses | Legacy option that adds contracts to XLM + USDC, with a total limit of 20. Cannot be combined with either setting above. Prefer the explicit JSON catalog for new integrations. |
+
+With neither explicit JSON setting, XLM and canonical network-specific USDC appear
+by default. In custom mode with managed sponsorship, startup configures open asset
+transfer sponsorship: user-added asset transfers can be eligible, within the API's
+other checks and budgets. Supplying a JSON list selects restricted sponsorship for
+the listed contracts. Even an explicit list of just XLM and USDC is **restricted**.
+An empty list is invalid; it does not mean open mode.
+
+```sh
+cp assets.example.json assets.json
 ```
-
-Use a dedicated, funded account. For creation, this adapter also requires that
-account to be the tenant's registered deployment authority. Never use an end-user
-wallet or treasury key. The secret stays on your server; do not enter it in the
-console, prefix it with `VITE_`, or ship it in a mobile application. A non-empty
-secret automatically selects your own sponsor. An invalid secret stops startup;
-it never silently falls back to managed sponsorship.
-
-Hosted mode continues using the existing hosted sponsorship flow. The optional
-sponsor secret configures this template's custom adapter; it does not change a
-hosted project's backend policy. Custom managed creation currently supports passkeys, as used by
-this template. It does not add managed Stellar/EVM tenant creation.
-
-Managed sponsorship requires the updated API and server SDK, an active project
-paymaster, operator-approved calls/budget, and a transaction-capable MongoDB
-replica set. Creating a paymaster address alone does not enable unlimited funding.
-See [managed sponsorship operations](https://github.com/Socket-Fi/socketfi-sdk/blob/main/projects/tenant-sponsorship.md) for
-operator setup, rollout and recovery of uncertain submissions.
-
-## Assets, withdrawals and contract interaction
-
-Both hosted and custom mode show **XLM and Circle USDC** by default, even when
-their balances are zero. The server selects their contracts for `NETWORK`; Testnet
-assets are separate from Mainnet assets. Balances are read from your configured RPC.
-
-To replace the defaults, copy `assets.example.json` to `assets.json`, edit the
-selected network's list, and set this server environment variable:
 
 ```dotenv
 SUPPORTED_ASSETS_FILE=./assets.json
 ```
 
-Alternatively, use an environment value (without a `VITE_` prefix):
+```json
+{
+  "TESTNET": [{ "code": "XLM" }, { "code": "USDC" }],
+  "PUBLIC": [{ "code": "XLM" }, { "code": "USDC" }]
+}
+```
+
+Alternatively, put the JSON on one line in `.env`:
 
 ```dotenv
-SUPPORTED_ASSETS_JSON='{"TESTNET":[{"code":"XLM"},{"code":"USDC"}],"PUBLIC":[{"code":"XLM"},{"code":"USDC"}]}'
+SUPPORTED_ASSETS_JSON='{"TESTNET":[{"code":"XLM"},{"code":"USDC"}]}'
 ```
 
-Use one source, then restart the server. The selected network must have 1–20 unique
-assets. Supported entries are `{"code":"XLM"}`, `{"code":"USDC"}`, a classic asset
-`{"code":"ASSET","issuer":"G…"}`, or `{"contract":"C…","symbol":"ASSET"}`.
-Replace abbreviated addresses with complete, valid addresses. The server derives
-classic asset contracts for the selected network. Custom contract addresses must
-be verified by the project owner; a valid address alone does not establish its
-network, issuer or safety. Do not use `USDC` or `XLM` labels for other assets.
-The defaults follow [Circle's Stellar USDC issuers](https://www.circle.com/multi-chain-usdc/stellar).
+The selected network needs 1–20 unique assets. Accepted entries are `{"code":"XLM"}`,
+`{"code":"USDC"}`, `{"code":"ASSET","issuer":"full-G-address"}`, or
+`{"contract":"full-C-address","symbol":"ASSET"}`. Replace address placeholders.
+Do not combine `contract` with `code`/`issuer` in one entry. Symbols use 1–20 letters,
+digits, dots, underscores or hyphens. XLM/USDC labels cannot identify another asset.
+Classic asset contracts are derived for the selected network; verify a custom
+contract's network and behavior yourself.
 
-The older `SOCKETFI_ASSET_CONTRACTS` setting remains available for adding contracts
-to the defaults; it cannot be combined with either new setting. Asset visibility
-does **not** grant sponsorship permission: managed sponsorship must separately
-allow the exact asset contract and `transfer` method within the project's budget.
-Listing USDC does not fund the wallet or authorize spending from it.
+The managed custom adapter synchronizes this sponsorship policy before startup;
+failure stops startup. Keep the same catalog across replicas for a project/network.
+The policy covers exact positive asset transfers, not arbitrary contract methods.
+Hosted sponsorship follows its existing service policy. An own-sponsor backend is
+responsible for its own funding and authorization policy.
 
-Balances are always fetched live. Display metadata is cached for up to five minutes;
-withdrawals fetch fresh decimals and balance for the selected asset before approval.
-Failed reads show **Unavailable**, never a fabricated zero. Amounts use integer
-atomic units and exact decimal conversion.
+### Local infrastructure and runtime controls
 
-### Why a managed withdrawal can request two approvals
+| Variable | Default / behavior | Use |
+| --- | --- | --- |
+| `SOCKETFI_LOCAL_API_URL` | `https://127.0.0.1:6062` when `MODE=dev` | Optional HTTPS loopback origin for a local tenant API; no path or trailing slash. Ignored in `MODE=prod`. |
+| `NODE_EXTRA_CA_CERTS` | Node's normal trust configuration | Optional PEM CA bundle for local HTTPS. Set in the launching shell before Node starts, as shown below. Never disable certificate verification. |
+| `NODE_ENV` | Not set by this example | Use `production` for a deployed Node process. `MODE=dev` is rejected with `NODE_ENV=production`. This is separate from Stellar network selection. |
+| `STARTER_DEV` | Set to `1` by `npm run dev` | Internal switch for Vite middleware. Do not put it in a deployed environment; use the package scripts. |
 
-Signing in establishes an application session; it does not authorize a transfer.
-In custom mode with managed sponsorship, one passkey assertion authorizes the
-Soroban account transaction and a second authorizes its fee-sponsorship request.
-The second request binds the account, project, network, transaction, nonce and fee
-limit. The app labels both requests and shows their order. An ordinary Stellar
-transaction does not inherently need two passkey prompts: this is the current
-managed-sponsorship protocol. An own-sponsor transfer typically has one account
-approval; complex calls can require more than one authorization entry.
+`MODE=dev` is only for developers operating a local SocketFi tenant API. It requires
+`SOCKETFI_MODE=custom`, `NETWORK=TESTNET`, and a non-production Node environment.
+The API, project registration, active tenant, real BLS operators and funded sponsor
+must already be configured in that environment. It is not a simulation mode.
 
-The confirmation screen checks the existing transaction for up to 45 seconds,
-then leaves it available in Activity. Polling never resubmits a transaction.
-Closing the result clears the progress display while retaining the transaction
-record. Errors use a dismissible top-right toast (below the header on mobile),
-remain visible until dismissed or corrected, and do not block the form. Success
-notifications dismiss after five seconds. Account creation still requires confirmed deployment and recovery activation
-before the wallet is reported ready.
-
-The Contracts tab accepts a contract address, function and ordered typed arguments:
-address, string, symbol, boolean, u32, i64, u64, i128, u128, hexadecimal bytes and
-base64 ScVal XDR. Reads simulate only and do not spend
-fees or submit a transaction. For vectors, maps, structs and other contract-specific schemas, encode the argument
-with the contract's generated SDK/spec and select **Encoded value (XDR)**. The
-backend requires a canonical valid ScVal. Argument types must match the target
-contract; simulation rejects incompatible calls.
-
-For direct writes, add reviewed destination contracts to `SOCKETFI_WRITE_CONTRACTS`.
-The app can invoke any configured contract through the same adapter; it is not tied
-to a specific DeFi protocol. The allowlist protects the server's sponsorship key
-from arbitrary untrusted calls. Asset withdrawals use the asset list instead.
-Contracts can execute nested calls, so review their behavior before sponsoring them;
-do not treat an address allowlist as a contract security audit. Keep the sponsor
-minimally funded and add application spending/rate policies before public access.
-
-The direct adapter rejects authorizations for third-party signers or its funding key,
-supports up to eight wallet authorization entries and obtains a fresh passkey
-assertion for each. Calls with no contract-account auth still require a one-use
-passkey approval bound to the project, network, account and exact transaction.
-The app checks the current binding and authorization nonce again before submission.
-A new simulation cannot silently replace already approved auth entries.
-
-## Configuration reference
-
-| Variable                                       | Purpose                                                                  |
-| ---------------------------------------------- | ------------------------------------------------------------------------ |
-| `APP_ORIGIN`, `PORT`                           | Exact public app origin and local listener port                          |
-| `SOCKETFI_CLIENT_ID`, `SOCKETFI_CLIENT_SECRET` | Console project credentials; secret is server-only                       |
-| `NETWORK`                                      | `TESTNET` or `PUBLIC`                                                    |
-| `MODE` | `prod` (default): hosted SocketFi API; `dev`: local TESTNET API |
-| `SOCKETFI_MODE` | `hosted` (default) or `custom`: user sign-in flow |
-| `RPC_URL`                                      | HTTPS Stellar RPC on the selected network; required for PUBLIC           |
-| `SOCKETFI_TENANT_ID`, `SOCKETFI_RP_ID`         | Active direct-mode tenant and RP domain                                  |
-| `SOCKETFI_LOCAL_DEVELOPMENT`                   | Explicit TESTNET localhost permission; false for business domains        |
-| `SOCKETFI_GUARDIANS`                           | Optional initial G/C guardian addresses, comma-separated, maximum five   |
-| `SOCKETFI_SPONSOR_SECRET` | Optional server-only authority / fee payer secret; omit or leave empty for managed sponsorship |
-| `SOCKETFI_MAX_FEE_STROOPS`                     | Maximum total direct transaction fee; default 10,000,000 stroops / 1 XLM |
-| `SUPPORTED_ASSETS_FILE` / `SUPPORTED_ASSETS_JSON` | Network-specific supported assets; XLM + USDC when omitted               |
-| `SOCKETFI_ASSET_CONTRACTS`                     | Legacy additional asset contracts; cannot combine with explicit catalog |
-| `SOCKETFI_WRITE_CONTRACTS`                     | Reviewed direct-mode contracts eligible for write sponsorship            |
-
-There is no React/React Native project setting. SDK selection does not change the
-project's identity or security policy. Native applications still require their own
-platform associations. Guardians are emergency controls, not BLS recovery operators.
-
-## State, cancellation and recovery
-
-Prepared operations expire after five minutes. Direct passkey transaction challenges
-expire after 90 seconds and also have a ledger expiry. Activity distinguishes
-prepared, awaiting approval, submitted, unknown, confirmed, failed, cancelled and
-expired. Confirmed outcomes include an explorer link.
-
-The server stores an operation before authorization and the transaction hash before
-direct submission. A timeout never proves failure. Refresh Activity to reconcile the
-same hash. The app blocks another write while an unresolved operation exists.
-Direct approvals can be cancelled only before submission starts. Hosted approval
-outcomes without a hash remain unknown: they require investigation rather than an
-automatic resend. A missing RPC transaction is not treated as a failed payment.
-
-The `.data/` directory contains private, mode-0600 single-process files. Back it up
-and never serve or commit it. `operations.json` holds unsigned activity metadata;
-the scoped direct store holds public credentials, counters, account links and any
-pending signed **creation** envelope needed to resume the same deployment. It holds
-no passkey private keys. Server restarts clear sessions/challenges; users sign in
-again, while account links and operation history persist. An unsubmitted direct
-approval can be cancelled after restart. Never delete the store to fix a payment.
-
-## Source map
-
-- `src/main.jsx`, `src/styles.css`: customer wallet, forms, reviews and status UI.
-- `shared/config.mjs`: validated, allowlisted public configuration.
-- `server/app.mjs`: same-origin routes, sessions and operation state machine.
-- `server/wallet.mjs`: typed calls, exact amounts, reads and confirmation matching.
-- `server/direct.mjs`: tenant enrollment, WebAuthn verification and direct signing.
-- `server/journal.mjs`: local durable operation journal.
-- `server/project-display.mjs`: cached, validated project display metadata.
-- `server/index.mjs`: env loading, SDK wiring and production/static server.
-- `test/`: HTTP, amount, XDR, WebAuthn and workflow tests using synthetic fixtures.
-- `scripts/browser-check.mjs`: local UI checks with isolated browser fixtures.
-
-## Service availability
-
-This template installs the published SocketFi SDKs from npm. It does not bundle
-or deploy the SocketFi API. Hosted mode uses the existing hosted
-services. Custom mode requires the tenant/account/sponsorship API release and real
-BLS operators described above. A passing local build or mocked test cannot prove
-that those services are enabled for your console project. Keep `NETWORK=TESTNET`
-for initial integration testing.
-
-## Running against a local SocketFi API
-
-Choose infrastructure and authentication separately:
-
-```env
+```dotenv
 MODE=dev
-SOCKETFI_MODE=custom
 NETWORK=TESTNET
+SOCKETFI_MODE=custom
+SOCKETFI_LOCAL_API_URL=https://127.0.0.1:6062
 ```
-
-`MODE=dev` selects `https://127.0.0.1:6062`. `MODE=prod` selects
-`https://api.socket.fi`, even if a local override remains set. Switching MODE does
-not change NETWORK: you can test against hosted services on TESTNET. Defaults are
-`MODE=prod`, `SOCKETFI_MODE=hosted`, and `NETWORK=TESTNET`.
-
-The local tenant API supports custom authentication only. `MODE=dev` rejects
-hosted authentication, PUBLIC and `NODE_ENV=production` with a startup error.
-For hosted sign-in, use `MODE=prod`; your application can still run on localhost.
-
-Trust the local API certificate before starting Node:
 
 ```sh
-NODE_EXTRA_CA_CERTS=/absolute/path/to/local-api-cert.pem npm run dev
+NODE_EXTRA_CA_CERTS=/absolute/path/to/local-api-ca.pem npm run dev
 ```
 
-For a different local API port, optionally set `SOCKETFI_LOCAL_API_URL` to an HTTPS
-loopback origin. Never disable TLS verification. Use credentials and a tenant
-created in the selected environment; local and hosted records are separate.
-The registered origin must match `APP_ORIGIN`, including its port. Restart the
-application after changing configuration. MODE chooses services; `npm run dev`
-controls frontend hot reload independently.
+For a localhost app using hosted SocketFi, keep **`MODE=prod`** instead.
 
-Local HTTP readiness does not guarantee account creation is enabled. The API still
-needs real configured BLS recovery operators, an active tenant, a funded deployment
-authority, and an enabled/funded sponsorship policy for managed sponsorship. Local
-servers use the real TESTNET contracts; account creation and transfers are live
-TESTNET operations, not simulations.
+### Values you do not need to configure
 
-## Build and test
+- API and hosted-auth origins are built in. `SOCKETFI_API_URL` and
+  `SOCKETFI_AUTH_URL` are not endpoint overrides for this example.
+- The hosted token issuer is `https://socket.fi`, enforced by the SDK. It is not
+  your project's website, and does not change between TESTNET and PUBLIC.
+- The display name is retrieved from project metadata, with Pocket as fallback.
+  There is no `SOCKETFI_APP_NAME` requirement. A name does not authorize access.
+- Factory addresses, account WASM hashes and BLS operator credentials are resolved
+  by SocketFi services. Do not put governance keys or BLS keys in this application.
+- Session and persistence settings are not configurable through invented variables
+  such as `SESSION_SECRET` or `DATABASE_URL`; see the storage section below.
+
+Older configuration names must be updated: `SOCKETFI_NETWORK` → `NETWORK`,
+`SOCKETFI_AUTH_MODE` → `SOCKETFI_MODE`, and `SOCKETFI_RPC_URL` → `RPC_URL`.
+If an old file has `MODE=custom` or `MODE=hosted`, move that value to
+`SOCKETFI_MODE` and set `MODE=prod` or `dev` separately.
+
+## Changing a domain, port or network
+
+For a localhost port change, update the console application origin and the
+TESTNET passkey origin, then activate the policy update. Wait for confirmation.
+Update `PORT` and `APP_ORIGIN` together and restart this app. The RP ID remains
+`localhost`; never add the port to `SOCKETFI_RP_ID`.
+
+For an HTTPS domain, use `.env.custom.https.example`: set your public `APP_ORIGIN`,
+the registered `SOCKETFI_RP_ID`, and `SOCKETFI_LOCAL_DEVELOPMENT=false`. Complete
+DNS verification and activation before trying wallet creation. A valid example
+pair is RP ID `your-domain.com` and origin `https://wallet.your-domain.com`.
+Passkey ceremonies run on that origin, not inside a SocketFi-hosted redirect.
+
+On a physical phone, `localhost` refers to the phone, not your development computer.
+Use a registered HTTPS development domain to test the computer-hosted app from
+another device. A LAN IP is not a replacement for this template's custom localhost
+policy. A hosted SocketFi passkey also cannot simply be reused under your own RP ID.
+
+**Configuration changes do not migrate existing wallets.** Deployed accounts keep
+their original passkey policy. This example also scopes its local credential store
+by Client ID, network, tenant ID and application origin. Changing any of those
+selects a different store. Preserve the previous configuration and `.data` files;
+this example does not implement cross-domain credential/store migration. Use a
+separate development setup for a fresh-policy test rather than deleting old data.
+
+For Mainnet, configure the project's **Mainnet** domain policy and complete SocketFi
+production provisioning. Use `.env.custom.public.example`, the active PUBLIC tenant
+ID, an HTTPS origin and a PUBLIC RPC. Client credentials identify the project, but
+tenant activation, account addresses, balances, policies and funding remain
+network-specific. Never reuse a TESTNET tenant ID or assume a test balance exists
+on Mainnet. `MODE=prod` alone does not grant Mainnet access.
+
+## Fee sponsorship and approvals
+
+Managed sponsorship is selected by leaving `SOCKETFI_SPONSOR_SECRET` empty. The
+console displays the project's managed public account. TESTNET funding is queued
+through Friendbot and may still be pending after project creation; PUBLIC requires
+funding separately. A public account address alone does not prove funding or an
+enabled sponsorship budget. Creation must also match the tenant deployment authority.
+
+For your own sponsor, select its public deployment authority in the console and
+set that dedicated account's secret only on this Node server. It must be funded
+on the selected network. This adapter uses that same account for deployment and
+transaction fees. Do not use an end-user wallet or treasury key.
+
+The custom adapter simulates calls and applies `SOCKETFI_MAX_FEE_STROOPS`. This is
+a ceiling, not a fixed charge or an inclusion-fee bid. Managed creation's platform
+budget is separate; raising the app's setting cannot override it. Never bypass a
+fee rejection by skipping simulation or changing already signed transaction data.
+
+A normal managed custom withdrawal uses **one passkey approval**. The server obtains
+the sponsorship context before that prompt; the account authorization is verified
+before the sponsor signs the transaction envelope. Login is separate from transfer
+authorization. Account creation has registration and creation-proof steps and may
+show multiple system prompts. Calls with no on-chain account authorization still
+require an intent approval. Unsupported multi-authorization calls are rejected.
+
+## Wallet behavior, storage and deployment
+
+Deposits are incoming Stellar transfers to the displayed account. There is no
+fiat on-ramp, CCTP UI or exchange memo support in this example. Activity is the
+application's operation journal, not complete indexer history.
+
+XLM/USDC balances come from the selected RPC and refresh when the wallet opens,
+returns to view and periodically while idle. Withdrawals recheck amounts and balances.
+USD estimates use the SDK portfolio service and DEX quotes referenced to USDC;
+unpriced holdings produce a partial/unavailable estimate, not a fabricated zero.
+Pricing is informational and never grants spending or sponsorship permission.
+
+The Node backend keeps HttpOnly, SameSite=Strict sessions in memory. HTTPS uses
+Secure cookies. A restart requires sign-in again. The `.data` directory persists
+credential/account mappings, pending creation state and operation history; retain
+it across deployments. Never delete it as a fix for an uncertain transaction.
+Continue pending setup with the same passkey and reconcile the original operation.
 
 ```sh
 npm test
@@ -509,136 +352,44 @@ npm run build
 npm start
 ```
 
-The tests do not spend funds. They include actual local ES256/WebAuthn verification
-and SDK factory-operation round trips, with simulated tenant/RPC responses. Browser
-fixtures are not a claim of live account deployment. Complete TESTNET acceptance
-with your console project, passkey device, funded authority and BLS operators before
-releasing an integration.
+Run the Node backend behind HTTPS with the configured Host preserved. It binds
+`127.0.0.1:PORT`; configure a reverse proxy accordingly. A static-only deployment
+cannot serve the wallet's backend routes. Use persistent private storage for `.data`.
+Before multiple replicas or public/Mainnet rollout, replace local files, in-memory
+sessions/challenges, process locks and rate limits with shared transactional storage
+and durable coordination. Complete device, sponsorship and recovery acceptance.
+This is a reference application, not a certification of production readiness.
 
-## Deploying an application based on this template
+## Troubleshooting
 
-Serve the production build through the Node backend and an HTTPS reverse proxy that
-preserves the configured Host. Static hosting alone cannot run the server routes.
-Use a persistent volume for `.data/`; do not use ephemeral/serverless storage for
-this adapter. Do not expose the Vite development server publicly.
+| Symptom | Check |
+| --- | --- |
+| Invalid configuration fields at startup | Custom tenant ID must be 64 lowercase hex characters; use a domain-only RP ID and exact origin. Set the localhost flag explicitly for HTTPS domains. |
+| Sign-in is disabled | Supply both Client ID and server secret, then restart. |
+| Project access unavailable / unauthorized | Use a live project and credentials registered in the selected environment. Archived projects and replaced secrets are rejected. |
+| Wallet creation unavailable on this domain | Confirm tenant is Active and project, network, RP ID, origin, localhost flag and deployment authority all match. A saved draft is insufficient. |
+| Origin rejected after changing port | Update both console origin settings, activate the passkey policy update, update `.env`, and restart. Existing-wallet policy/store migration is separate. |
+| Supported-asset sponsorship could not be synchronized | Check API availability/version, credentials and managed sponsor configuration. Do not ignore this startup failure. |
+| Fee limit exceeded | Inspect the simulated total and relevant app/platform budget. Increasing the app cap cannot override managed creation limits. |
+| Contract write is not sponsored | Add a reviewed target to `SOCKETFI_WRITE_CONTRACTS`; managed API policy must separately permit its method. Reads and asset withdrawals use different checks. |
+| Setup pending, cancelled or expired | Keep the passkey and `.data`. Continue/sign in with the same credential; failed/expired creation needs reconciliation/support, not repeated new wallets. |
+| Deposited USDC is missing | Verify network, issuer/contract, confirmation and the configured asset list. A matching symbol alone is not the same asset. |
+| Wallet disappears after a config edit | Changing project/network/tenant/origin selects another local store. Restore the previous configuration; do not delete or arbitrarily rename credential files. |
+| Local API TLS failure | Trust its CA with `NODE_EXTRA_CA_CERTS` before Node starts; do not disable TLS verification. |
 
-Before multiple replicas or public/mainnet use, replace local files, in-memory
-sessions/challenges, rate limits and process locks with transactional/shared storage
-and a durable transaction coordinator. Add sponsor quotas, authentication abuse
-controls, monitoring, recovery tooling and backups. Complete real passkey, network,
-BLS activation and withdrawal acceptance. The template is an integration reference,
-not an audited custody, sponsorship or enterprise authentication service.
+When asking for help, provide the error code, selected network and whether you use
+custom/hosted mode. Do not share client secrets, passkey assertions, signed payloads
+or populated `.env` files.
 
-### Continuing wallet setup
+## Source and further reading
 
-Custom-domain onboarding shows four confirmed milestones: passkey verification,
-wallet approval, Stellar confirmation and recovery activation. A checkmark means
-that stage was acknowledged by the server; elapsed time never marks a step done.
-After submitting, the app checks the same operation for up to 90 seconds and then
-offers **Continue setup** if confirmation is still pending. It does not create a
-replacement operation or automatically duplicate an approved transaction.
-
-If setup stops after creating a passkey, use **Sign in** with that same passkey.
-The saved credential and stable request ID recover the original attempt. A
-browser-bound continuation expires after 15 minutes and is cleared on sign-out
-or completed setup. Signing in restores access after a server restart or expiry.
-The wallet becomes available only after canonical account and recovery checks
-pass. Keep the template’s server data directory when restarting development.
-
-New custom-domain passkeys start with an editable name based on the console
-project name and six random digits, such as `test-app-123445`. Users can accept
-it or enter their own name (up to 32 characters and 48 UTF-8 bytes). Both WebAuthn
-name fields receive the chosen name; no hidden suffix is added. Duplicate names
-in the current project's credential store are rejected with a prompt to choose
-another name or sign in. The six-digit reference is only a display label, not a
-UUID, secret, credential ID, account address or authorization factor. Credential
-user handles remain independently random. Password managers control how labels
-are displayed. Existing passkeys keep their old labels.
-
-Custom mode reads the console project name through the server-authenticated
-`GET /api/tenants/project/profile` endpoint; hosted mode uses public project
-metadata. The client secret stays on the template server. If metadata is
-unavailable, the app retains its last valid display name or the default branding;
-this never changes project authorization.
-
-During account creation, status polling may overlap with background confirmation
-and recovery activation. The API returns the latest saved state while its worker
-holds the operation lease. If an older API returns `OPERATION_BUSY`, the template
-continues bounded polling without replaying the passkey approval or marking any
-additional step complete. After the polling window, users can continue with the
-same passkey. A temporary polling conflict is not a failed deployment.
-
-
-### Wallet loading and USD estimates
-
-The app restores the server session behind a loading screen before showing either
-sign-in or the wallet. A temporary restoration failure offers **Try again** without
-clearing the session. Sessions are currently held in server memory: restarting the
-Node server requires signing in again, but does not remove saved wallets or passkeys.
-
-Asset balances refresh on opening the wallet, returning to the visible wallet tab,
-and every 15 seconds while that tab is visible and no approval is in progress.
-Refreshes are deduplicated. Use the refresh button after a deposit to check sooner.
-Balances come from the selected network's RPC; a history indexer delay does not
-prevent a confirmed token balance from appearing. USDC must match the configured
-network and issuer; a different token with the same symbol is a different asset.
-
-**Available balance** shows an estimated USD portfolio value, with token quantities
-listed below. The template server calls the authenticated, read-only SocketFi
-`POST /api/tenants/project/asset-prices` endpoint using its existing project
-credentials. This endpoint must be included in your API deployment; no additional
-browser key or pricing configuration is required. Quotes reuse SocketFi's Stellar
-DEX order-book pricing service. The history indexer's transaction valuations are
-not used as current balances.
-
-Quotes use canonical USDC as the dollar reference, not an independent USD oracle.
-TESTNET values are labelled as test estimates. Prices are unit-size indicative
-quotes, not a guarantee of liquidation value for the entire portfolio. The API
-checks asset code/issuer against its network-specific contract before pricing it;
-unsupported or unverified assets remain unpriced. Client aggregation uses exact
-integer arithmetic and rounds only the final displayed total to cents.
-
-The proxy caches quotes for 10 seconds, rejects quotes older than 30 seconds, and
-never blocks balance loading on pricing. Missing prices produce a labelled partial
-estimate or an unavailable value, never a fabricated zero for positive holdings.
-Price outages do not disable withdrawals. Pricing grants no sponsorship, changes
-no fee limits and is never used to authorize spending.
-
-
-### One confirmation for sponsored withdrawals
-
-A normal custom-domain withdrawal asks for one passkey signature. Before prompting,
-the server requests a short-lived sponsorship authorization from SocketFi. The API
-simulates the exact call, records the current account binding and fee ceiling, and
-returns the account's Soroban authorization challenge. The passkey signs that
-challenge once. The API verifies the same signed authorization, enforces its fee
-policy and daily budget, and signs the transaction envelope with the sponsor key.
-There is no separate user signature to approve fee coverage.
-
-This flow requires the API's `prepare-sponsorship` endpoint and the corresponding
-server SDK release. Update the API before deploying this template. Existing clients
-using the earlier separate sponsorship proof remain compatible. Calls with no
-account authorization still request one backend intent approval; that proof is not
-an on-chain account signature. Calls requiring multiple authorization entries are
-rejected by this template before prompting. Prepared approval contexts expire after
-at most 90 seconds and are invalidated by account-binding changes. Account creation
-and login are separate ceremonies and are unaffected.
-
-### Supported-asset sponsorship
-
-With custom authentication and a managed sponsor, startup synchronizes the catalog
-with the API. No `SUPPORTED_ASSETS_FILE` or `SUPPORTED_ASSETS_JSON` means open mode:
-XLM and canonical USDC are displayed initially, and user-added asset transfers can
-be sponsored. An explicit list replaces the defaults and restricts transfer fee
-coverage to those contracts. Use the same configuration across all replicas for
-one project/network. A failed synchronization stops startup instead of quietly
-running with a different policy. Restart after changing the catalog.
-
-This policy covers exact positive transfers from the authenticated smart account.
-It does not approve arbitrary contract methods or raise fee limits. Providing your
-own sponsor secret makes your server responsible for its own sponsorship policy.
-Legacy hosted sponsorship remains on its existing API path.
-
-The price proxy uses the public server SDK's `SocketFiPortfolio` client. Other apps
-can use that same client for prices and exact portfolio totals; see the
-[portfolio integration guide](https://github.com/Socket-Fi/socketfi-sdk/blob/main/projects/portfolio.md).
+- `shared/config.mjs`: public configuration validation and defaults.
+- `server/index.mjs`: environment loading, SDK wiring and server startup.
+- `server/direct.mjs`: custom passkeys, policy checks, sponsorship and confirmation.
+- `server/assets.mjs`: network-specific asset catalog validation.
+- `server/app.mjs`, `server/journal.mjs`: sessions and operation persistence.
+- `test/`: synthetic HTTP, WebAuthn, XDR and wallet-flow fixtures.
+- [Tenant integration](https://github.com/Socket-Fi/socketfi-sdk/blob/main/projects/tenant-accounts.md).
+- [Sponsorship](https://github.com/Socket-Fi/socketfi-sdk/blob/main/projects/tenant-sponsorship.md).
+- [Portfolio prices and totals](https://github.com/Socket-Fi/socketfi-sdk/blob/main/projects/portfolio.md).
+- [Developer console](https://console.socket.fi) · [Telegram support](https://t.me/tinkerpal).
