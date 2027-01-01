@@ -1,4 +1,4 @@
-# SocketFi Templates
+# SocketFi Examples
 
 Build applications with SocketFi smart accounts using runnable, independently
 installable templates. Each template connects to SocketFi through published npm
@@ -18,31 +18,35 @@ shows wallet functionality; integration instructions belong in its README.
 Use Node.js 24 or a supported Node.js 22 release (22.12 or newer).
 
 ```sh
-git clone https://github.com/Socket-Fi/templates.git
-cd templates/react-wallet
+git clone https://github.com/Socket-Fi/examples.git
+cd examples/react-wallet
 npm ci
-cp .env.example .env
+cp .env.custom.example .env
 ```
 
-Create a project in the [developer console](https://console.socket.fi), register
-`http://localhost:5180` as an application origin, then set its client ID and
-server-only client secret in `.env`. Follow the [configuration guide](react-wallet/README.md#create-your-app-and-configure-its-console-project)
-for hosted sign-in or custom-domain passkeys.
+Create a project in the [developer console](https://console.socket.fi). Configure
+and activate a TESTNET localhost passkey policy for `http://localhost:5180`, then
+copy the Client ID, server-only Client secret and active tenant ID into `.env`.
+Follow the [console setup guide](react-wallet/README.md#create-your-app-and-configure-its-console-project)
+and [complete variable reference](react-wallet/README.md#configuration-reference).
+Use `.env.hosted.example` for an existing hosted-sign-in integration.
 
 ```sh
 npm run dev
 ```
 
-Open **http://localhost:5180**. The welcome screen also runs without credentials;
-wallet actions become available after project configuration. Defaults are:
+Open **http://localhost:5180**. The custom example requires a valid active tenant configuration before use.
+Its settings are:
 
 ```dotenv
 MODE=prod
 NETWORK=TESTNET
-SOCKETFI_MODE=hosted
+SOCKETFI_MODE=custom
 ```
 
 `MODE=prod` uses the hosted SocketFi API. It does not switch to Mainnet.
+The code defaults to hosted authentication when SOCKETFI_MODE is omitted; the
+custom environment example selects custom explicitly.
 `SOCKETFI_MODE=custom` uses passkeys on your own registered origin and requires
 an active tenant. Start with TESTNET and a project registered in the hosted
 environment. A project created only in a separate local console is not automatically
@@ -72,7 +76,7 @@ This is a browser application **and a Node backend**, not a static-only site.
 For deployment, run the Node process behind HTTPS, register the deployed origin
 and retain its private `.data` directory on persistent storage. Keep credentials
 on the server, never in `VITE_` variables. Read the template's
-[deployment requirements](react-wallet/README.md#deploying-an-application-based-on-this-template)
+[deployment requirements](react-wallet/README.md#wallet-behavior-storage-and-deployment)
 before hosting it. Its single-process storage adapter needs shared transactional
 storage before horizontal scaling or production/mainnet rollout.
 

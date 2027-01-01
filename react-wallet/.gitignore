@@ -6,3 +6,5 @@ dist/
 .data/
 !.env.hosted.example
 !.env.custom.example
+
+!.env.*.example
