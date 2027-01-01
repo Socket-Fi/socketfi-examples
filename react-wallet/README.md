@@ -30,8 +30,8 @@ example still supports hosted authentication and its **runtime default remains
 Use Node **24** (see `.nvmrc`) or Node **22.12+** on the 22.x line.
 
 ```sh
-git clone https://github.com/Socket-Fi/examples.git
-cd examples/react-wallet
+git clone https://github.com/Socket-Fi/socketfi-examples.git
+cd socketfi-examples/react-wallet
 npm ci
 cp .env.custom.example .env
 ```
